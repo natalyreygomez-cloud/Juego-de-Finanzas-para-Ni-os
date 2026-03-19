@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Banco Inteligente 🏦</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #1D9E75;
+    --green-light: #EAF3DE;
+    --green-dark: #3B6D11;
+    --blue: #185FA5;
+    --blue-light: #E6F1FB;
+    --blue-dark: #0C447C;
+    --amber: #BA7517;
+    --amber-light: #FAEEDA;
+    --red: #A32D2D;
+    --red-light: #FCEBEB;
+    --red-border: #F09595;
+    --ok-border: #EF9F27;
+    --bg: #F8F7F4;
+    --surface: #FFFFFF;
+    --surface2: #F1EFE8;
+    --border: rgba(0,0,0,0.1);
+    --text: #1a1a1a;
+    --text2: #5a5a5a;
+    --radius: 14px;
+    --radius-sm: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px 16px 48px;
+    color: var(--text);
+  }
+
+  #game {
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ── HUD ── */
+  .hud {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .hud-item {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .hud-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text2);
+    margin-bottom: 2px;
+  }
+  .hud-val { font-size: 18px; font-weight: 800; }
+  .hud-val.money  { color: var(--green); }
+  .hud-val.savings{ color: var(--blue); }
+  .hud-val.score  { color: var(--amber); }
+
+  /* ── PROGRESS ── */
+  .progress-wrap {
+    background: var(--surface2);
+    border-radius: 99px;
+    height: 8px;
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #1D9E75, #185FA5);
+    border-radius: 99px;
+    transition: width 0.5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── SCENE CARD ── */
+  .scene-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    animation: fadeUp 0.3s ease;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .scene-emoji { font-size: 44px; margin-bottom: 10px; }
+  .scene-title { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+  .scene-desc  { font-size: 15px; color: var(--text2); line-height: 1.65; margin-bottom: 20px; }
+
+  /* ── CHOICES ── */
+  .choices { display: flex; flex-direction: column; gap: 10px; }
+  .choice-btn {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    font-family: 'Nunito', sans-serif;
+  }
+  .choice-btn:hover {
+    background: #e8e6e0;
+    border-color: rgba(0,0,0,0.2);
+    transform: translateX(3px);
+  }
+  .choice-btn:active { transform: scale(0.98); }
+  .choice-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+  .choice-hint  { font-size: 12px; color: var(--text2); }
+
+  /* ── FEEDBACK ── */
+  .feedback {
+    display: none;
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    margin-top: 14px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  .feedback.good { background: var(--green-light); color: var(--green-dark); border-left: 4px solid var(--green); }
+  .feedback.bad  { background: var(--red-light);   color: var(--red);        border-left: 4px solid var(--red-border); }
+  .feedback.ok   { background: var(--amber-light); color: var(--amber);      border-left: 4px solid var(--ok-border); }
+
+  /* ── TIP ── */
+  .tip-box {
+    display: none;
+    background: var(--blue-light);
+    border-left: 4px solid #378ADD;
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue-dark);
+    margin-top: 12px;
+    line-height: 1.6;
+  }
+
+  /* ── NEXT BUTTON ── */
+  .next-btn {
+    display: none;
+    width: 100%;
+    margin-top: 14px;
+    padding: 14px;
+    background: var(--green);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: 'Nunito', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    letter-spacing: 0.02em;
+  }
+  .next-btn:hover  { background: #178a63; }
+  .next-btn:active { transform: scale(0.98); }
+
+  /* ── START SCREEN ── */
+  .start-screen {
+    text-align: center;
+    padding: 48px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    animation: fadeUp 0.4s ease;
+  }
+  .start-screen .big-emoji { font-size: 72px; margin-bottom: 16px; display: block; }
+  .start-screen h1 { font-size: 30px; font-weight: 800; margin-bottom: 10px; }
+  .start-screen p  { font-size: 15px; color: var(--text2); line-height: 1.7; margin-bottom: 32px; }
+  .start-btn {
+    padding: 16px 40px;
+    background: var(--green);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: 'Nunito', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .start-btn:hover  { background: #178a63; }
+  .start-btn:active { transform: scale(0.97); }
+  .badges {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 99px;
+    background: var(--surface2);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+
+  /* ── END SCREEN ── */
+  .end-screen {
+    text-align: center;
+    padding: 40px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+    animation: fadeUp 0.4s ease;
+  }
+  .end-screen .rank-emoji { font-size: 64px; display: block; margin-bottom: 12px; }
+  .end-screen h2 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+  .end-screen .end-msg { font-size: 14px; color: var(--text2); line-height: 1.7; margin-bottom: 24px; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface2);
+    border-radius: var(--radius-sm);
+    padding: 14px 8px;
+    border: 1px solid var(--border);
+  }
+  .stat-val   { font-size: 20px; font-weight: 800; color: var(--text); }
+  .stat-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text2); margin-top: 4px; }
+  .restart-btn {
+    padding: 14px 36px;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'Nunito', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .restart-btn:hover { background: #e8e6e0; }
+
+  /* responsive */
+  @media (max-width: 400px) {
+    .hud-val { font-size: 15px; }
+    .stats-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+
+  <!-- ══ START ══ -->
+  <div id="start-screen" class="screen active start-screen">
+    <span class="big-emoji">🏦</span>
+    <h1>Mi Banco Inteligente</h1>
+    <p>Tienes <strong>$50.000</strong> para empezar.<br>
+       Toma decisiones inteligentes, aprende a ahorrar,<br>
+       invertir y manejar tu presupuesto.<br>
+       <strong>¡8 retos te esperan!</strong>
+    </p>
+    <div class="badges">
+      <span class="badge">💰 Ahorro</span>
+      <span class="badge">📈 Inversión</span>
+      <span class="badge">📋 Presupuesto</span>
+    </div>
+    <button class="start-btn" onclick="startGame()">¡Empezar a jugar! 🚀</button>
+  </div>
+
+  <!-- ══ GAME ══ -->
+  <div id="game-screen" class="screen">
+    <div class="hud">
+      <div class="hud-item">
+        <div class="hud-label">Efectivo</div>
+        <div class="hud-val money" id="hud-money">$50.000</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">Ahorros</div>
+        <div class="hud-val savings" id="hud-savings">$0</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">Puntos</div>
+        <div class="hud-val score" id="hud-score">0</div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div id="scene-container"></div>
+  </div>
+
+  <!-- ══ END ══ -->
+  <div id="end-screen" class="screen end-screen">
+    <span class="rank-emoji" id="end-emoji">🌟</span>
+    <h2 id="end-title"></h2>
+    <p class="end-msg" id="end-msg"></p>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-val" id="fin-money"></div>
+        <div class="stat-label">Efectivo</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="fin-savings"></div>
+        <div class="stat-label">Ahorros</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="fin-score"></div>
+        <div class="stat-label">Puntos</div>
+      </div>
+    </div>
+    <button class="restart-btn" onclick="startGame()">🔄 Jugar de nuevo</button>
+  </div>
+
+</div>
+
+<script>
+const fmt = n => '$' + Math.max(0,n).toLocaleString('es-CO');
+
+const SCENES = [
+  {
+    emoji: '🛒', title: 'La mesada llegó',
+    desc: 'Recibes $50.000 de mesada. En el camino ves una tienda con snacks que te encantan. ¿Qué haces con tu dinero?',
+    choices: [
+      { text: 'Guardar todo en mi alcancía', hint: 'Sin gastar nada ahora', money: 0, savings: 50000, score: 20, q:'good', fb:'¡Excelente! Guardar el 100% es muy difícil, pero demuestra una disciplina increíble. El ahorro es la base de las finanzas personales.' },
+      { text: 'Gastar $10.000 y guardar $40.000', hint: 'Un poco para hoy, más para después', money: 10000, savings: 40000, score: 15, q:'good', fb:'Muy bien. Guardar el 80% y gastar solo el 20% es una decisión excelente. ¡Sigue así!' },
+      { text: 'Gastar $25.000 y guardar $25.000', hint: 'Mitad y mitad', money: 25000, savings: 25000, score: 10, q:'ok', fb:'Bien, dividiste en partes iguales. Intenta ahorrar más de lo que gastas para crecer más rápido.' },
+      { text: 'Gastar todo en snacks 🍭', hint: 'Hoy me toca disfrutar', money: 50000, savings: 0, score: 0, q:'bad', fb:'Si gastas todo, cuando necesites dinero no tendrás nada guardado. El ahorro te protege para el futuro.' }
+    ],
+    tip: '💡 Regla de oro: intenta ahorrar al menos el 20% de lo que recibes cada vez.'
+  },
+  {
+    emoji: '🎮', title: 'El videojuego nuevo',
+    desc: 'Tu amigo tiene el videojuego más popular. Cuesta $80.000 y tú solo tienes lo que has guardado hasta ahora. ¿Qué haces?',
+    choices: [
+      { text: 'No lo compro, no tengo suficiente', hint: 'Ahorro primero', money: 0, savings: 0, score: 20, q:'good', fb:'¡Perfecto! No gastar más de lo que tienes es la regla más importante de las finanzas. ¡Así se evitan las deudas!' },
+      { text: 'Pido prestado a mis papás 🙏', hint: 'Lo pago después', money: -80000, savings: 0, score: 5, q:'bad', fb:'Pedir prestado crea una deuda. Si no la pagas a tiempo, en el futuro tendrás menos dinero disponible para ti.' },
+      { text: 'Espero y ahorro hasta tenerlo', hint: 'Meta de ahorro', money: 0, savings: 0, score: 18, q:'good', fb:'¡Excelente mentalidad! Ponerse una meta de ahorro y esperar para comprar se llama "ahorro con propósito".' },
+      { text: 'Busco versión más barata ($30.000)', hint: 'Comparo precios', money: -30000, savings: 0, score: 12, q:'ok', fb:'¡Buena decisión! Comparar precios y buscar alternativas más económicas es un hábito de comprador inteligente.' }
+    ],
+    tip: '💡 Antes de comprar algo, pregúntate: ¿lo necesito o solo lo quiero?'
+  },
+  {
+    emoji: '🌱', title: 'La inversión de la abuela',
+    desc: 'Tu abuela te da $30.000 y explica que si los "inviertes" (los pones a trabajar) en un mes te darán un 10% extra. ¿Qué decides?',
+    choices: [
+      { text: 'Invierto los $30.000 completos', hint: 'Ganaré $3.000 extra', money: 33000, savings: 0, score: 20, q:'good', fb:'¡Genial! Invertir hace que el dinero trabaje para ti. Ese 10% extra se llama "rendimiento" o "interés". ¡Ganaste $3.000 sin hacer nada!' },
+      { text: 'Invierto la mitad, guardo la otra', hint: 'Mitad inversión, mitad seguro', money: 15000, savings: 15000, score: 15, q:'good', fb:'Muy bien. Diversificar (no poner todos los huevos en una canasta) es una estrategia que usan los expertos financieros.' },
+      { text: 'Lo gasto todo ahora 🛍️', hint: 'Ya quiero el dinero', money: 30000, savings: 0, score: 0, q:'bad', fb:'Perdiste la oportunidad de ganar $3.000 sin hacer nada. La inversión hace crecer el dinero con el tiempo.' },
+      { text: 'No invierto, mejor lo guardo', hint: 'Prefiero tenerlo seguro', money: 0, savings: 30000, score: 8, q:'ok', fb:'Es válido ser cauteloso. Pero cuando la fuente es confiable, invertir pequeñas cantidades es una muy buena práctica.' }
+    ],
+    tip: '💡 Invertir = hacer que tu dinero genere más dinero. ¡El tiempo y la paciencia son tus mejores aliados!'
+  },
+  {
+    emoji: '📋', title: 'El presupuesto del mes',
+    desc: 'Tienes $100.000 para el mes. Necesitas: onces ($20.000) y útiles ($30.000). ¿Cómo distribuyes el resto?',
+    choices: [
+      { text: 'Onces + útiles + $50.000 de ahorro', hint: '$20k + $30k + $50k ahorros', money: 0, savings: 50000, score: 20, q:'good', fb:'¡Presupuesto perfecto! Cubriste tus necesidades y ahorraste el 50% restante. Eso se llama "presupuesto equilibrado".' },
+      { text: 'Solo lo necesario, ahorro el resto', hint: 'Priorizo necesidades', money: 0, savings: 50000, score: 18, q:'good', fb:'¡Muy bien! Priorizar las necesidades antes que los deseos es la base del presupuesto inteligente.' },
+      { text: 'Gasto todo sin planear 🎲', hint: 'A ver hasta dónde me alcanza', money: 100000, savings: 0, score: 0, q:'bad', fb:'Sin un plan, el dinero desaparece sin saber en qué lo gastaste. Un presupuesto evita sorpresas desagradables.' },
+      { text: 'Onces + útiles + regalo para amigo 🎁', hint: '$20k + $30k + $20k regalo', money: 70000, savings: 0, score: 5, q:'ok', fb:'Es bonito ser generoso, pero primero cubre tus necesidades y ahorra algo. Después podrás regalar aún más.' }
+    ],
+    tip: '💡 Presupuesto = hacer una lista de gastos ANTES de gastar. ¡Planear es poder!'
+  },
+  {
+    emoji: '💰', title: 'El fondo de emergencia',
+    desc: 'Llevas 3 meses ahorrando $20.000 cada mes. Ya tienes $60.000. Tu mascota necesita ir al veterinario urgente: $55.000.',
+    choices: [
+      { text: 'Uso mis ahorros de emergencia 🐾', hint: 'Para eso los tenía', money: 0, savings: -55000, score: 20, q:'good', fb:'¡Exactamente para esto sirve el ahorro! Un "fondo de emergencia" existe para protegerte cuando más lo necesitas.' },
+      { text: 'Pido prestado, no toco mis ahorros', hint: 'Mantengo el ahorro intacto', money: -55000, savings: 0, score: 5, q:'bad', fb:'El ahorro existe para usarlo en momentos difíciles. Endeudarse cuando tienes dinero disponible no es eficiente.' },
+      { text: 'Uso $55.000 y luego reconstruyo', hint: 'Uso lo necesario y ahorro de nuevo', money: 0, savings: -55000, score: 18, q:'good', fb:'¡Muy bien! Usar el fondo para la emergencia y comprometerte a reconstruirlo después es la decisión correcta.' },
+      { text: 'No pago, ignoro el problema', hint: 'Tal vez se soluciona solo', money: 0, savings: 0, score: -5, q:'bad', fb:'¡Tenías el dinero! Ignorar emergencias tiene consecuencias. Por eso es tan importante tener ahorros siempre.' }
+    ],
+    tip: '💡 Fondo de emergencia = dinero guardado para lo inesperado. Los expertos recomiendan tener 3 meses de gastos guardados.'
+  },
+  {
+    emoji: '📈', title: 'Crecer el dinero',
+    desc: 'Tienes $80.000 ahorrados. Una "alcancía digital" (CDT) te ofrece un 5% extra en 3 meses. ¿Qué decides hacer?',
+    choices: [
+      { text: 'Meto todo en el CDT 🏦', hint: '+$4.000 en 3 meses', money: 84000, savings: 0, score: 18, q:'good', fb:'¡Muy bien! Un CDT es seguro y te da rendimiento sin riesgo. Es una de las mejores opciones para quienes empiezan a invertir.' },
+      { text: 'Mitad en CDT, mitad disponible', hint: '$40k en CDT, $40k libre', money: 42000, savings: 40000, score: 20, q:'good', fb:'¡Estrategia excelente! Invertir una parte y mantener liquidez (dinero disponible) es lo que hacen los inversionistas expertos.' },
+      { text: 'No me gusta esperar 3 meses ⏰', hint: 'Quiero el dinero ya', money: 80000, savings: 0, score: 3, q:'bad', fb:'La paciencia en finanzas vale oro. Esperar 3 meses para ganar $4.000 completamente gratis es una muy buena decisión.' },
+      { text: 'Pregunto más antes de decidir 🔍', hint: 'Investigo primero', money: 80000, savings: 0, score: 15, q:'ok', fb:'¡Excelente actitud! Siempre informarse antes de invertir es uno de los hábitos financieros más valiosos.' }
+    ],
+    tip: '💡 CDT = Certificado de Depósito a Término. El banco guarda tu dinero por un tiempo y te paga un interés por ello.'
+  },
+  {
+    emoji: '🛍️', title: 'La trampa del descuento',
+    desc: 'Unos tenis que te gustan costaban $200.000 pero están en descuento a $120.000. Tienes $130.000 ahorrados. ¿Los compras?',
+    choices: [
+      { text: 'Los compro, ¡ahorro $80.000! 🤑', hint: 'Vs el precio original', money: -120000, savings: 0, score: 5, q:'bad', fb:'Un descuento solo es buena idea si ibas a comprarlo de todas formas. Gastar $120.000 que no planeabas gastar no es un ahorro real.' },
+      { text: 'No los compro, no estaban en mi plan', hint: 'Mantengo mi presupuesto', money: 0, savings: 0, score: 20, q:'good', fb:'¡Excelente disciplina! Resistir la "trampa del descuento" es una de las habilidades financieras más valiosas que existen.' },
+      { text: 'Los compro solo si los necesitaba', hint: 'Evalúo si es necesidad real', money: -120000, savings: 0, score: 15, q:'ok', fb:'Bien pensado. Si realmente los necesitabas y estaban en tu plan, un buen descuento sí puede ser conveniente.' },
+      { text: 'Espero a tener más dinero primero', hint: 'No gasto casi todo mi ahorro', money: 0, savings: 0, score: 18, q:'good', fb:'¡Muy inteligente! Gastar casi todos tus ahorros por una compra impulsiva te deja sin ninguna protección financiera.' }
+    ],
+    tip: '💡 Un descuento es bueno SOLO si la compra estaba planeada. Si no, sigues gastando dinero que no debías gastar.'
+  },
+  {
+    emoji: '🎯', title: 'Tu meta de ahorro',
+    desc: 'Quieres comprarte una bicicleta que cuesta $300.000. Recibes $50.000 mensuales. ¿Cuál es tu plan?',
+    choices: [
+      { text: 'Ahorro $30.000/mes → bici en 10 meses 🚴', hint: '60% de ahorro mensual', money: 0, savings: 30000, score: 20, q:'good', fb:'¡Plan perfecto! Definir cuánto ahorrar cada mes para una meta se llama "ahorro programado". ¡Eres todo un planificador financiero!' },
+      { text: 'Ahorro lo que sobre sin plan fijo', hint: 'Lo que no gaste, lo guardo', money: 0, savings: 10000, score: 8, q:'ok', fb:'Ahorrar "lo que sobre" casi nunca funciona bien. Es mejor establecer una cantidad fija y guardarla primero que cualquier gasto.' },
+      { text: 'Pido prestado y la pago con la mesada 💸', hint: 'Deuda a largo plazo', money: 300000, savings: -50000, score: 2, q:'bad', fb:'Una deuda grande con ingresos pequeños es muy difícil de pagar. Puede que termines pagando mucho más del valor real de la bici.' },
+      { text: 'Hago tareas extra para ganar más 💪', hint: 'Aumento mis ingresos', money: 20000, savings: 20000, score: 18, q:'good', fb:'¡Brillante! Buscar formas de ganar más dinero además de ahorrar es exactamente la mentalidad de un emprendedor exitoso.' }
+    ],
+    tip: '💡 Ahorro programado = guardar una cantidad fija cada mes para alcanzar una meta específica. ¡Ponle fecha a tus sueños!'
+  }
+];
+
+let state = {};
+
+function startGame() {
+  state = { scene: 0, money: 50000, savings: 0, score: 0, answered: false };
+  showScreen('game-screen');
+  renderScene();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function updateHud() {
+  document.getElementById('hud-money').textContent   = fmt(state.money);
+  document.getElementById('hud-savings').textContent = fmt(state.savings);
+  document.getElementById('hud-score').textContent   = state.score;
+}
+
+function renderScene() {
+  const s = SCENES[state.scene];
+  document.getElementById('progress-fill').style.width = (state.scene / SCENES.length * 100) + '%';
+  updateHud();
+
+  document.getElementById('scene-container').innerHTML = `
+    <div class="scene-card">
+      <div class="scene-emoji">${s.emoji}</div>
+      <div class="scene-title">Reto ${state.scene + 1}/8 — ${s.title}</div>
+      <div class="scene-desc">${s.desc}</div>
+      <div class="choices">
+        ${s.choices.map((c, i) => `
+          <button class="choice-btn" onclick="choose(${i})">
+            <div class="choice-title">${c.text}</div>
+            <div class="choice-hint">${c.hint}</div>
+          </button>
+        `).join('')}
+      </div>
+      <div class="feedback" id="feedback"></div>
+      <div class="tip-box"  id="tipbox">${s.tip}</div>
+      <button class="next-btn" id="next-btn" onclick="nextScene()">
+        ${state.scene < SCENES.length - 1 ? 'Siguiente reto →' : '¡Ver mis resultados! 🏆'}
+      </button>
+    </div>`;
+}
+
+function choose(idx) {
+  if (state.answered) return;
+  state.answered = true;
+  const c = SCENES[state.scene].choices[idx];
+
+  state.money   = Math.max(0, state.money   + c.money);
+  state.savings = Math.max(0, state.savings + c.savings);
+  state.score  += c.score;
+  updateHud();
+
+  document.querySelectorAll('.choice-btn').forEach((btn, i) => {
+    btn.style.opacity = i === idx ? '1' : '0.35';
+    btn.style.cursor  = 'default';
+    btn.style.transform = 'none';
+    btn.onmouseenter = null;
+  });
+
+  const fb = document.getElementById('feedback');
+  fb.className   = 'feedback ' + c.q;
+  fb.textContent = c.fb;
+  fb.style.display = 'block';
+
+  document.getElementById('tipbox').style.display = 'block';
+  document.getElementById('next-btn').style.display = 'block';
+}
+
+function nextScene() {
+  state.scene++;
+  state.answered = false;
+  if (state.scene >= SCENES.length) { showEnd(); return; }
+  renderScene();
+}
+
+function showEnd() {
+  showScreen('end-screen');
+  const s = state.score;
+  let emoji, title, msg;
+  if (s >= 140) {
+    emoji = '🏆'; title = '¡Eres un genio financiero!';
+    msg = 'Tomaste decisiones increíbles en todos los retos. Con esta mentalidad, tu futuro financiero será verdaderamente brillante.';
+  } else if (s >= 100) {
+    emoji = '🌟'; title = '¡Muy buen manejo del dinero!';
+    msg = 'Entiendes los principios básicos de las finanzas. ¡Sigue practicando para convertirte en un experto!';
+  } else if (s >= 60) {
+    emoji = '📚'; title = '¡Vas por buen camino!';
+    msg = 'Tienes buen instinto financiero. Repasa los consejos de cada reto para mejorar aún más.';
+  } else {
+    emoji = '💪'; title = '¡La práctica hace al maestro!';
+    msg = 'Cada error es una lección valiosa. Vuelve a jugar y aplica todo lo que aprendiste esta vez.';
+  }
+
+  document.getElementById('end-emoji').textContent  = emoji;
+  document.getElementById('end-title').textContent  = title;
+  document.getElementById('end-msg').textContent    = msg;
+  document.getElementById('fin-money').textContent  = fmt(state.money);
+  document.getElementById('fin-savings').textContent= fmt(state.savings);
+  document.getElementById('fin-score').textContent  = s + ' pts';
+}
+</script>
+</body>
+</html>
